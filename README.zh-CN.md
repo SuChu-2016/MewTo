@@ -22,9 +22,24 @@ License: GPL-3.0
 
 ## 多国语言界面
 
-界面语言内置 11 种：English（默认）、简体中文、繁體中文、日本語、한국어、Español、Português (Brasil)、Français、Deutsch、Русский、Italiano。
+界面语言内置 11 种：
+
+| 语言 | 代码 | 语言包文件 | 备注 |
+|---|---|---|---|
+| English（英语） | `en` | `en.json` | **默认语言** |
+| 简体中文 | `zh-CN` | `zh-CN.json` | |
+| 繁體中文（ Traditional Chinese） | `zh-TW` | `zh-TW.json` | |
+| 日本語（日语） | `ja` | `ja.json` | |
+| 한국어（韩语） | `ko` | `ko.json` | |
+| Español（西班牙语） | `es` | `es.json` | |
+| Português (Brasil)（巴西葡萄牙语） | `pt-BR` | `pt-BR.json` | |
+| Français（法语） | `fr` | `fr.json` | |
+| Deutsch（德语） | `de` | `de.json` | |
+| Русский（俄语） | `ru` | `ru.json` | |
+| Italiano（意大利语） | `it` | `it.json` | |
 
 - 主界面右上角下拉框选择，**即时生效、无需重启**；选择自动记忆，下次启动保持
+- **窗口标题跟随界面语言**：如英文界面显示「MewTo Video Converter」，简体中文界面显示「MewTo喵呜转视频转换工具」
 - 语言包为发布包 `Module/Lang/` 下的 JSON 文本文件，离线可用，可直接修改译法
 - 新增语言：按语言代码放置 `Module/Lang/<code>.json`（可复制 `en.json` 作模板翻译），并在源码 `i18n.go` 的语言名单中登记后重新编译
 

@@ -22,9 +22,24 @@ License: GPL-3.0
 
 ## Multi-language UI
 
-The interface ships with 11 languages: English (default), 简体中文, 繁體中文, 日本語, 한국어, Español, Português (Brasil), Français, Deutsch, Русский, Italiano.
+The interface ships with 11 built-in languages:
+
+| Language | Code | Pack file | Notes |
+|---|---|---|---|
+| English | `en` | `en.json` | **Default language** |
+| 简体中文 (Simplified Chinese) | `zh-CN` | `zh-CN.json` | |
+| 繁體中文 (Traditional Chinese) | `zh-TW` | `zh-TW.json` | |
+| 日本語 (Japanese) | `ja` | `ja.json` | |
+| 한국어 (Korean) | `ko` | `ko.json` | |
+| Español (Spanish) | `es` | `es.json` | |
+| Português (Brasil) (Brazilian Portuguese) | `pt-BR` | `pt-BR.json` | |
+| Français (French) | `fr` | `fr.json` | |
+| Deutsch (German) | `de` | `de.json` | |
+| Русский (Russian) | `ru` | `ru.json` | |
+| Italiano (Italian) | `it` | `it.json` | |
 
 - Pick from the dropdown at the top-right of the main window — **takes effect instantly, no restart**; the choice is remembered across launches
+- The **window title follows the UI language** too (e.g. "MewTo Video Converter" in English, 「MewTo喵呜转视频转换工具」in Simplified Chinese)
 - Language packs are plain JSON text files under `Module/Lang/` in the package, fully offline; wording can be edited directly
 - To add a language: drop a `Module/Lang/<code>.json` file (copy `en.json` as a template) and register the code in the language list in `i18n.go`, then rebuild
 
