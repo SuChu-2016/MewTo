@@ -6,7 +6,7 @@
 
 License: GPL-3.0
 
-![主界面](docs/screenshot-main.png)
+![主界面](docs/screenshot-main-zh.png)
 
 ## 功能特性
 
