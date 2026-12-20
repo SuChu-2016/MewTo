@@ -5,6 +5,8 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+
+	wruntime "github.com/wailsapp/wails/v2/pkg/runtime"
 )
 
 // LangInfo 语言列表项（Name 为语言自称，界面上原样显示）
@@ -82,8 +84,16 @@ func (a *App) SetLang(code string) map[string]string {
 			a.db.SaveSettings(a.settings)
 		}
 		a.loadLang()
+		a.applyTitle()
 	}
 	return a.currentLangDict()
+}
+
+// applyTitle 用当前语言设置窗口标题（启动与切换语言后调用，文案 key: app.title）
+func (a *App) applyTitle() {
+	if a.ctx != nil {
+		wruntime.WindowSetTitle(a.ctx, a.L("app.title"))
+	}
 }
 
 func (a *App) currentLangDict() map[string]string {

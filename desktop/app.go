@@ -137,6 +137,7 @@ func (a *App) startup(ctx context.Context) {
 		a.settings.Lang = "en"
 	}
 	a.loadLang()
+	a.applyTitle()
 }
 
 func (a *App) shutdown(ctx context.Context) {

@@ -1,4 +1,5 @@
 {
+  "app.title": "MewTo 동영상 변환 도구 v0.7.7-beta.1 · 문의: mewtos@126.com",
   "ui.subtitle": "MewTo · 동영상을 MP4·이미지·오디오로 일괄 변환 · 포터블 버전",
 
   "badge.gpu.checking": "GPU 확인 중…",
