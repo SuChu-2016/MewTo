@@ -1,4 +1,10 @@
-# MewTo喵呜转 · 视频批量转换工具
+# MewTo喵呜转 · 视频批量转换工具 | Video Batch Conversion Tool
+
+[简体中文](#简体中文) | [English](#english)
+
+---
+
+## 简体中文
 
 绿色免安装的 Windows 视频批量转码工具：视频转 MP4、提取音频、抽帧导出图片，支持 51 种输入格式。内置 FFmpeg 转码引擎，全程离线可用，适用于涉密与网络隔离环境。
 
@@ -6,7 +12,7 @@ License: GPL-3.0
 
 ![主界面](docs/screenshot-main.png)
 
-## 功能特性
+### 功能特性
 
 - **批量转 MP4**：H.264 / H.265 编码；压缩模式（按目标体积百分比）与画质模式（CQ/CRF）双轨；自动调用 NVIDIA / Intel / AMD 硬件加速
 - **提取音频**：独立音频文件输出，码率可选
@@ -17,7 +23,7 @@ License: GPL-3.0
 - 递归扫描子目录（自动跳过输出目录防重复转换）；目录选择即存 SQLite，下次启动自动恢复
 - 界面状态、转换进度、失败原因一目了然
 
-## 下载与使用
+### 下载与使用
 
 到 [Releases](../../releases) 页下载**完整绿色包**（约 700MB 压缩包）：
 
@@ -28,7 +34,7 @@ License: GPL-3.0
 
 > 完整包为何这么大？主程序仅 15MB，其余为随包直接分发的 FFmpeg 转码引擎（约 428MB）与 WebView2 离线安装器（约 281MB）。所有依赖随包配齐，才能保证脱网环境开箱即用。请勿删减目录内容。
 
-## 目录结构（发布包）
+### 目录结构（发布包）
 
 ```text
 MewTo/
@@ -42,12 +48,68 @@ MewTo/
 └── GPLv3/                    开源法律文件与完整源码
 ```
 
-## 从源码编译
+### 从源码编译
 
 见 [BUILD.md](BUILD.md)：需要 Go 1.26+，无 CGO 依赖，一条 `go build` 即可完成编译。
 
-## 许可证
+### 许可证
 
 本项目以 [GNU GPL v3](LICENSE) 开源发布。随包分发的 FFmpeg 为 GPLv3+ 构建，许可兼容；全部第三方组件及其许可声明见 [THIRD-PARTY-NOTICES.txt](THIRD-PARTY-NOTICES.txt)。
 
 版权所有 (C) 2026 喵呜 · 问题反馈：mewtos@126.com
+
+---
+
+## English
+
+A portable, install-free batch video transcoding tool for Windows: convert videos to MP4, extract audio, export frames as images — with support for 51 input formats. Ships with a built-in FFmpeg engine and works fully offline, ideal for air-gapped and classified environments.
+
+License: GPL-3.0
+
+![Main window](docs/screenshot-main.png)
+
+### Features
+
+- **Batch MP4 conversion**: H.264 / H.265 encoding; dual-mode size targeting (percentage-based) or quality-based (CQ/CRF); automatic NVIDIA / Intel / AMD hardware acceleration
+- **Audio extraction**: standalone audio output with selectable bitrate
+- **Frame export**: batch JPG / PNG export at 0.5–10 s intervals
+- **51 input formats**: common containers (MP4 / AVI / MKV / MOV / FLV / WMV / TS / WEBM …), surveillance formats (Dahua DAV / Hikvision MP4 / DVR / WTV …), GIF, and more
+- **Corrupted files are auto-annotated with the reason**; failed conversions never delete the source, and partial outputs are cleaned up automatically
+- **Optional auto-delete of source videos after success** — moved to the Recycle Bin, always recoverable
+- Recursive subdirectory scanning (output directories auto-skipped); directory selections are stored in SQLite and restored on next launch
+- Clear status view: progress, per-file results, and failure reasons at a glance
+
+### Download & Usage
+
+Grab the **full portable package** (~700 MB archive) from the [Releases](../../releases) page:
+
+1. Extract to any directory
+2. Double-click `MewTo.exe` — that's it
+3. **No internet needed at all** — the FFmpeg engine and the WebView2 runtime installer ship inside the package
+4. If your system lacks WebView2 (some slim Win10 images), the app auto-installs it on first launch — no manual work required
+
+> Why is the full package so big? The main program is only 15 MB; the rest is the bundled FFmpeg engine (~428 MB) and the WebView2 offline installer (~281 MB). Every dependency ships in the package so it works out of the box in offline environments. Do not trim the directory contents.
+
+### Package Layout
+
+```text
+MewTo/
+├── MewTo.exe                 Main program
+├── Module/
+│   ├── FFmpeg/               ffmpeg.exe + ffprobe.exe (transcoding engine)
+│   ├── Plugins/WebView2/     WebView2 offline installer (auto-installed if missing)
+│   └── mewto.db              Config DB (directory memory)
+├── Tmp/                      Default output directory
+├── MewTo喵呜转视频转换工具操作使用手册.docx   User manual (Chinese)
+└── GPLv3/                    License documents & full source code
+```
+
+### Building from Source
+
+See [BUILD.md](BUILD.md): requires Go 1.26+, no CGO dependencies — a single `go build` does it.
+
+### License
+
+Released under the [GNU GPL v3](LICENSE). The bundled FFmpeg is a GPLv3+ build (license-compatible); see [THIRD-PARTY-NOTICES.txt](THIRD-PARTY-NOTICES.txt) for all third-party components and their licenses.
+
+Copyright (C) 2026 MewTo (喵呜) · Contact: mewtos@126.com
