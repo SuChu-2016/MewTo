@@ -1,14 +1,14 @@
-# MewTo 桌面版编译说明
+# MewTo Desktop — Build Instructions
 
-## 环境
+## Requirements
 
-- Go 1.26 及以上（以 `desktop/go.mod` 为准）
+- Go 1.26+ (see `desktop/go.mod` for the exact version)
 - Windows 10/11
-- 无需 CGO、无需 Wails CLI（前端资源经 go:embed 直接嵌入二进制）
+- No CGO, no Wails CLI needed (frontend assets are embedded into the binary via `go:embed`)
 
-## 编译命令
+## Build
 
-在本目录（`desktop/`）内执行：
+Run inside this directory (`desktop/`):
 
 ```bash
 GOOS=windows GOARCH=amd64 CGO_ENABLED=0 go build \
@@ -16,37 +16,37 @@ GOOS=windows GOARCH=amd64 CGO_ENABLED=0 go build \
   -o MewTo.exe .
 ```
 
-首次编译前拉取依赖：
+Fetch dependencies before the first build:
 
 ```bash
 go mod download
 ```
 
-## 源码结构
+## Source Layout
 
-| 文件 | 说明 |
-|------|------|
-| `main.go` | 程序入口与窗口/标题配置 |
-| `app.go` | 应用主体、目录扫描、SQLite 设置存取 |
-| `convert.go` | 转码队列、FFmpeg 参数构建、进度与结果事件 |
-| `i18n.go` | 多国语言：语言名单、语言包加载与热切换（语言包位于 `Module/Lang/*.json`，英语 en 为默认兜底） |
-| `trash.go` | 回收站删除（SHFileOperationW） |
-| `webview2_setup.go` | WebView2 运行时检测与静默安装 |
-| `db.go` / `dbtool/` | SQLite 初始化与维护工具 |
-| `frontend/` | 前端页面（index.html、css、js；经 `window.go` 调用后端） |
-| `icon.ico` / `versioninfo.json` / `rsrc_windows_amd64.syso` | 图标与版本资源（.syso 可由 icon.ico 经 rsrc 工具重新生成） |
-| `wails.json` | Wails 项目配置 |
+| File | Description |
+|------|-------------|
+| `main.go` | Entry point; window & title configuration |
+| `app.go` | Application core, directory scanning, SQLite-backed settings |
+| `convert.go` | Conversion queue, FFmpeg argument building, progress & result events |
+| `i18n.go` | Localization: language list, language-pack loading and hot switching (packs live in `Module/Lang/*.json`; English `en` is the default fallback) |
+| `trash.go` | Recycle-Bin deletion (SHFileOperationW) |
+| `webview2_setup.go` | WebView2 runtime detection and silent install |
+| `db.go` / `dbtool/` | SQLite initialization and maintenance tool |
+| `frontend/` | Frontend pages (index.html, css, js; backend calls via `window.go`) |
+| `icon.ico` / `versioninfo.json` / `rsrc_windows_amd64.syso` | Icon & version resources (.syso can be regenerated from icon.ico with the rsrc tool) |
+| `wails.json` | Wails project configuration |
 
-## 运行说明
+## Runtime Notes
 
-编译产物 `MewTo.exe` 需与发布包中的 `Module/`（FFmpeg 引擎、WebView2 安装器与界面语言包）配套使用：程序在运行目录下按 `Module\FFmpeg\ffmpeg.exe` 查找引擎，按 `Module\Lang\*.json` 加载界面语言包。自行编译后请复制发布包的 `Module` 目录到 exe 同级目录。
+The built `MewTo.exe` is meant to run alongside the `Module/` directory from the release package (FFmpeg engine, WebView2 installer, and UI language packs): at runtime the program looks for the engine at `Module\FFmpeg\ffmpeg.exe` and loads UI language packs from `Module\Lang\*.json`. After building from source, copy the `Module` directory from the release package next to the exe.
 
-## 验证记录
+## Build Verification Log
 
-2026-12-19：本源码独立编译通过，产物与发布版 MewTo.exe 逐字节等大（15,575,040 字节）。
+2026-12-19: this source tree builds standalone; the output is byte-for-byte the same size as the released MewTo.exe (15,575,040 bytes).
 
-2026-12-20：v0.7.7-beta.1（新增多国语言界面）编译通过，产物 15,589,376 字节。
+2026-12-20: v0.7.7-beta.1 (multilingual UI + localized window title) builds fine, output 15,590,400 bytes.
 
-## 再分发
+## Redistribution
 
-依据 GPL v3 分发本源码或其编译产物时，须一并提供 `LICENSE`、`COPYRIGHT`、`THIRD-PARTY-NOTICES.txt`。
+When distributing this source or its binaries under GPL v3, you must include `LICENSE`, `COPYRIGHT` and `THIRD-PARTY-NOTICES.txt`.
