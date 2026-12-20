@@ -1,0 +1,213 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <title>MewTo · 喵呜转</title>
+  <link rel="stylesheet" href="css/app.css">
+</head>
+<body>
+<div id="app">
+  <header class="topbar">
+    <div class="brand"><span class="brand-mark">🐾</span>MewTo<span class="brand-sub">喵呜转 · 视频批量转 MP4、图片、音频工具 · 纯绿色版</span></div>
+    <div class="top-status">
+      <span id="badgeGpu" class="badge">GPU 检测中…</span>
+      <span id="badgeFfmpeg" class="badge">FFmpeg</span>
+      <span id="badgeDb" class="badge">SQLite</span>
+    </div>
+  </header>
+
+  <div class="layout">
+    <aside class="sidebar">
+      <div class="sidebar-body">
+        <div class="card">
+          <div class="card-title">源目录</div>
+          <div class="dir-row">
+            <input id="srcDir" class="input" readonly placeholder="选择视频所在目录">
+            <button id="btnBrowseSrc" class="btn" title="浏览">…</button>
+          </div>
+          <label class="check"><input type="checkbox" id="recursive"> 包含子目录</label>
+          <button id="btnScan" class="btn btn-accent wide">扫描视频文件</button>
+        </div>
+
+        <div class="card">
+          <div class="card-title">输出目录</div>
+          <div class="dir-row">
+            <input id="outDir" class="input" readonly placeholder="转换结果保存位置">
+            <button id="btnBrowseOut" class="btn" title="浏览">…</button>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-title">输出模式</div>
+          <div class="radio-group">
+            <label class="radio"><input type="radio" name="outMode" value="video" checked> 视频转 MP4</label>
+            <label class="radio"><input type="radio" name="outMode" value="audio"> 只导出音频 MP3</label>
+            <label class="radio"><input type="radio" name="outMode" value="image"> 抽帧导出图片</label>
+          </div>
+          <div id="imageParams" class="hidden">
+            <label class="field">抽帧间隔
+              <select id="frameInterval" class="input">
+                <option value="0.5">0.5 秒 / 张</option>
+                <option value="1" selected>1 秒 / 张</option>
+                <option value="2">2 秒 / 张</option>
+                <option value="5">5 秒 / 张</option>
+                <option value="10">10 秒 / 张</option>
+              </select>
+            </label>
+            <label class="field">最大宽度
+              <select id="imageMaxWidth" class="input">
+                <option value="0" selected>保持原宽</option>
+                <option value="640">640 px</option>
+                <option value="1080">1080 px</option>
+                <option value="1920">1920 px</option>
+              </select>
+            </label>
+            <label class="field">JPG 质量
+              <select id="imageQuality" class="input">
+                <option value="4">高（≈ 90%）</option>
+                <option value="8" selected>中高（≈ 80%）</option>
+                <option value="12">中（≈ 70%）</option>
+                <option value="20">低（≈ 60%）</option>
+              </select>
+            </label>
+          </div>
+          <label class="check"><input type="checkbox" id="deleteAfter"> 完成后删除原视频（移入回收站）</label>
+        </div>
+
+        <div class="card">
+          <div class="card-title">转换参数</div>
+          <label class="field">编码器
+            <select id="encoder" class="input"></select>
+          </label>
+          <label class="field">视频编码
+            <select id="codec" class="input">
+              <option value="h264">H.264（推荐 · 兼容好）</option>
+              <option value="hevc">H.265 HEVC（更小）</option>
+            </select>
+          </label>
+          <label class="field">压缩模式
+            <select id="mode" class="input">
+              <option value="smaller">保证比原文件小（建议）</option>
+              <option value="quality">定画质 CQ/CRF</option>
+            </select>
+          </label>
+          <div id="targetField">
+            <label class="field">目标大小 <span id="targetVal" class="val">75%</span>
+              <input type="range" id="targetPct" min="50" max="90" step="5" value="75">
+              <span class="hint">按源码率百分比限定输出，H.264 效率高于 Xvid，画质不降</span>
+            </label>
+          </div>
+          <div id="qualityField">
+            <label class="field">画质 <span id="qualityVal" class="val">23</span>
+              <input type="range" id="quality" min="16" max="30" step="1" value="23">
+              <span class="hint" id="qualityHint">建议 23：画质几乎无损</span>
+            </label>
+          </div>
+          <label class="field">速度 / 质量
+            <select id="preset" class="input">
+              <option value="fast">快（文件略大）</option>
+              <option value="balanced" selected>均衡（建议）</option>
+              <option value="quality">质量</option>
+              <option value="slow">慢（文件更小）</option>
+            </select>
+          </label>
+          <label class="field">音频
+            <select id="audioMode" class="input">
+              <option value="aac">重编码 AAC（建议）</option>
+              <option value="copy">直接复制（兼容差）</option>
+            </select>
+          </label>
+          <label class="field" id="audioBitrateRow">音频码率
+            <select id="audioBitrate" class="input">
+              <option value="96">96 kbps</option>
+              <option value="128" selected>128 kbps</option>
+              <option value="192">192 kbps</option>
+              <option value="256">256 kbps</option>
+            </select>
+          </label>
+        </div>
+      </div>
+
+      <div class="sidebar-footer">
+        <button id="btnStart" class="btn btn-start wide">开始转换</button>
+        <button id="btnStop" class="btn btn-stop wide hidden">停止</button>
+      </div>
+    </aside>
+
+    <main class="content">
+      <div class="tabs">
+        <button class="tab active" data-tab="convert">转换列表</button>
+        <button class="tab" data-tab="history">历史记录</button>
+        <button class="tab" data-tab="logs">运行日志</button>
+        <div class="summary" id="summary">未扫描</div>
+      </div>
+
+      <div class="tabpage" id="page-convert">
+        <table class="tbl">
+          <thead>
+            <tr>
+              <th style="width:28px"></th>
+              <th>文件</th><th>编码</th><th>分辨率</th><th>帧率</th>
+              <th>时长</th><th>大小</th>
+              <th style="width:180px">状态</th>
+              <th>新大小</th><th>压缩比</th>
+            </tr>
+          </thead>
+          <tbody id="fileBody"></tbody>
+        </table>
+        <div class="empty" id="emptyTip">
+          <div class="empty-icon">🎬</div>
+          <div class="empty-title">选择源目录，开始批量转换</div>
+          <div class="empty-steps">选择目录 → 扫描视频 → 勾选文件 → 点击「开始转换」</div>
+          <div class="fmt-groups">
+            <div class="fmt-group">
+              <span class="fmt-label">常用视频</span>
+              <span class="fmt-chips"><i>MP4</i><i>AVI</i><i>MKV</i><i>MOV</i><i>WMV</i><i>FLV</i><i>WEBM</i><i>M4V</i><i>MPEG</i><i>MPG</i><i>VOB</i><i>DAT</i></span>
+            </div>
+            <div class="fmt-group">
+              <span class="fmt-label">光盘 / 电视流</span>
+              <span class="fmt-chips"><i>TS</i><i>M2TS</i><i>MTS</i><i>M2T</i><i>TRP</i><i>TTS</i><i>M2P</i><i>MPE</i></span>
+            </div>
+            <div class="fmt-group">
+              <span class="fmt-label">手机 / 老设备</span>
+              <span class="fmt-chips"><i>3GP</i><i>3G2</i><i>3GPP</i><i>3GPP2</i><i>RM</i><i>RMVB</i><i>RAM</i><i>ASF</i><i>AMV</i><i>SWF</i><i>F4V</i></span>
+            </div>
+            <div class="fmt-group">
+              <span class="fmt-label">裸码流 / 其他</span>
+              <span class="fmt-chips"><i>H264</i><i>264</i><i>H265</i><i>265</i><i>HEVC</i><i>M1V</i><i>M2V</i><i>DV</i><i>DIVX</i><i>GIF</i><i>QT</i><i>OGV</i></span>
+            </div>
+            <div class="fmt-group">
+              <span class="fmt-label">摄像机 / 监控</span>
+              <span class="fmt-chips"><i>MXF</i><i>MOD</i><i>TOD</i><i>DAV</i><i>VDAT</i><i>WTV</i><i>DVR-MS</i><i>DVR</i></span>
+            </div>
+          </div>
+          <div class="empty-note">共支持 51 种格式 · 损坏文件自动标注原因 · 转换失败不删除原文件</div>
+        </div>
+      </div>
+
+      <div class="tabpage hidden" id="page-history">
+        <div class="pagebar"><button id="btnClearHistory" class="btn btn-danger small">清空历史</button></div>
+        <table class="tbl">
+          <thead>
+            <tr>
+              <th>文件</th><th>原大小</th><th>新大小</th><th>压缩比</th>
+              <th>状态</th><th>开始时间</th><th>完成时间</th>
+            </tr>
+          </thead>
+          <tbody id="historyBody"></tbody>
+        </table>
+        <div class="empty" id="historyEmpty">暂无转换历史</div>
+      </div>
+
+      <div class="tabpage hidden" id="page-logs">
+        <div class="pagebar"><button id="btnClearLogs" class="btn btn-danger small">清空日志</button></div>
+        <div class="logbox" id="logBox"></div>
+      </div>
+    </main>
+  </div>
+
+  <div id="toasts"></div>
+</div>
+<script src="js/app.js"></script>
+</body>
+</html>

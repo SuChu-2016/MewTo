@@ -1,0 +1,16 @@
+# 构建产物（*.syso 为版本资源源文件，保留入库）
+*.exe
+*.db
+*.log
+Tmp/
+Module/
+
+# IDE / 工具目录
+.trae/
+.trae-html-share-packages/
+.idea/
+.vscode/
+
+# 仓库外正本材料（Release 文案与 Web 版源码存档，不入库）
+release-notes.md
+mewto-web-src/

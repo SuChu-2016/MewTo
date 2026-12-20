@@ -1,0 +1,7 @@
+{
+  "name": "mewto",
+  "outputfilename": "MewTo",
+  "frontend:dir": "frontend",
+  "frontend:install": "",
+  "frontend:build": ""
+}
