@@ -66,6 +66,7 @@ type Settings struct {
 	ImageMaxWidth int     `json:"imageMaxWidth"` // JPG 最大宽度（0=保持原宽）
 	ImageQuality  int     `json:"imageQuality"`  // JPG 质量 1-31（越小越好，ffmpeg q:v）
 	LastSourceDir string `json:"lastSourceDir"`
+	Lang          string `json:"lang"` // 界面语言（en 为默认，见 i18n.go langList）
 }
 
 // InitInfo 启动时返回给前端的信息
@@ -90,14 +91,18 @@ type App struct {
 	// crashCodecs 记录已知会让 GPU 编码器崩溃的源视频编码格式，
 	// 后续同格式文件直接走 CPU，避免每个文件都白跑一遍崩溃
 	crashCodecs map[string]bool
+	// langDict 当前语言文案字典（i18n），启动与切换语言时重载
+	langDict map[string]string
 }
 
 // NewApp 创建应用（默认建议参数）
 func NewApp() *App {
 	return &App{
 		crashCodecs: map[string]bool{},
+		langDict:    map[string]string{},
 		settings: Settings{
 			Mode:          "smaller",
+			Lang:          "en",
 			TargetPct:     75,
 			DeleteAfter:   true,
 			AudioOnly:     false,
@@ -128,6 +133,10 @@ func (a *App) startup(ctx context.Context) {
 	if s, ok := a.db.LoadSettings(); ok {
 		a.settings = s
 	}
+	if a.settings.Lang == "" {
+		a.settings.Lang = "en"
+	}
+	a.loadLang()
 }
 
 func (a *App) shutdown(ctx context.Context) {
@@ -173,9 +182,9 @@ func (a *App) DetectGPU() []string {
 		}
 	}
 	if len(ok) > 0 {
-		a.log("info", "", "GPU 编码器可用："+strings.Join(ok, ", "))
+		a.log("info", "", a.Lf("log.gpu.ok", strings.Join(ok, ", ")))
 	} else {
-		a.log("info", "", "未检测到 GPU 编码器，将使用 CPU 编码")
+		a.log("info", "", a.L("log.gpu.none"))
 	}
 	return ok
 }
@@ -268,10 +277,13 @@ func (a *App) ScanDir(dir string, recursive bool) ([]FileInfo, error) {
 		out = append(out, fi)
 		a.db.UpsertFile(fi)
 	}
-	a.log("info", "", fmt.Sprintf("扫描 %s（%v递归）：找到 %d 个视频文件，其中 %d 个无法读取",
-		dir, map[bool]string{true: "", false: "不"}[recursive], len(out), badCount))
+	if recursive {
+		a.log("info", "", a.Lf("log.scan.rec", dir, len(out), badCount))
+	} else {
+		a.log("info", "", a.Lf("log.scan.norec", dir, len(out), badCount))
+	}
 	if skippedTmp {
-		a.log("info", "", "已跳过输出目录 Tmp（转换成品不会被重复扫描）")
+		a.log("info", "", a.L("log.skip.tmp"))
 	}
 	return out, nil
 }
@@ -366,7 +378,7 @@ func (a *App) GetLogs(limit int) []LogRecord {
 // ClearHistory 清空转换记录（含运行中被删 DB 的自愈重建）
 func (a *App) ClearHistory() {
 	a.db.ClearFiles()
-	a.log("info", "", "转换记录已清空")
+	a.log("info", "", a.L("log.hist.clear"))
 }
 
 // ClearLogs 清空运行日志
@@ -375,7 +387,7 @@ func (a *App) ClearLogs() {
 	if a.ctx != nil {
 		wruntime.EventsEmit(a.ctx, "logsCleared", nil)
 	}
-	a.log("info", "", "日志已清空")
+	a.log("info", "", a.L("log.logs.clear"))
 }
 
 // codecCrashed 该源视频编码格式是否已知会导致 GPU 编码器崩溃

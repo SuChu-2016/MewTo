@@ -15,10 +15,10 @@ import (
 // Start 启动转换队列（后台 goroutine 执行，进度通过事件推送）
 func (a *App) Start(files []FileInfo, settings Settings) error {
 	if a.ffmpeg == "" {
-		return fmt.Errorf("未找到 ffmpeg.exe")
+		return fmt.Errorf(a.L("err.noffmpeg"))
 	}
 	if len(files) == 0 {
-		return fmt.Errorf("文件列表为空")
+		return fmt.Errorf(a.L("err.emptylist"))
 	}
 	// 过滤掉无法读取的文件（列表中仅作提示，不参与转换）
 	valid := make([]FileInfo, 0, len(files))
@@ -28,22 +28,22 @@ func (a *App) Start(files []FileInfo, settings Settings) error {
 		}
 	}
 	if len(valid) == 0 {
-		return fmt.Errorf("选中的文件都无法读取，无法转换")
+		return fmt.Errorf(a.L("err.allbad"))
 	}
 	files = valid
 	// OutputDir 为空时，自动用源文件目录下的 Tmp 子目录
 	if settings.OutputDir == "" {
 		srcDir := filepath.Dir(files[0].Path)
 		settings.OutputDir = filepath.Join(srcDir, "Tmp")
-		a.log("info", "", "输出目录未设置，自动使用 "+settings.OutputDir)
+		a.log("info", "", a.Lf("log.outdir.fallback", settings.OutputDir))
 	}
 	if err := os.MkdirAll(settings.OutputDir, 0o755); err != nil {
-		return fmt.Errorf("输出目录无效：%v", err)
+		return fmt.Errorf(a.Lf("err.outdir", err))
 	}
 	a.mu.Lock()
 	if a.running {
 		a.mu.Unlock()
-		return fmt.Errorf("已有转换任务在进行")
+		return fmt.Errorf(a.L("err.busy"))
 	}
 	a.running = true
 	a.stopFlag = false
@@ -82,15 +82,15 @@ func (a *App) runQueue(files []FileInfo, s Settings) {
 	a.db.SaveSettings(s)
 
 	wruntime.EventsEmit(a.ctx, "queueStart", map[string]interface{}{"count": len(files)})
-	modeDesc := "定画质 Q" + strconv.Itoa(s.Quality)
+	modeDesc := a.Lf("mode.q", s.Quality)
 	if s.Mode != "quality" {
 		pct := s.TargetPct
 		if pct < 50 || pct > 90 {
 			pct = 75
 		}
-		modeDesc = fmt.Sprintf("限制码率（源码率 %d%%，保证更小）", pct)
+		modeDesc = a.Lf("mode.s", pct)
 	}
-	a.log("info", "", fmt.Sprintf("开始转换队列：%d 个文件 | 编码器 %s | %s | %s",
+	a.log("info", "", a.Lf("log.queue.start",
 		len(files), s.Encoder, strings.ToUpper(s.VideoCodec), modeDesc))
 
 	var done, failed, cancelled int
@@ -131,38 +131,39 @@ func (a *App) runQueue(files []FileInfo, s Settings) {
 		fs := s
 		// 只导出音频时，无音频轨的文件直接标注失败，不浪费 ffmpeg 运行
 		if fs.AudioOnly && !fi.HasAudio {
-			a.log("warn", fi.Name, "该文件没有音频轨，无法导出 MP3")
+			msg := a.L("warn.noaudio.short")
+			a.log("warn", fi.Name, msg)
 			failed++
 			a.db.UpdateFileResult(fi.Path, "failed", "", 0,
-				"没有音频轨", time.Now().Format("2006-01-02 15:04:05"), "")
+				a.L("err.noaudio"), time.Now().Format("2006-01-02 15:04:05"), "")
 			wruntime.EventsEmit(a.ctx, "fileDone", map[string]interface{}{
 				"path": fi.Path, "status": "failed", "newSize": 0,
-				"oldSize": fi.Size, "err": "没有音频轨", "outPath": "",
+				"oldSize": fi.Size, "err": a.L("err.noaudio"), "outPath": "",
 			})
 			continue
 		}
 		// 音频"复制"模式下，若源音频不兼容 MP4 容器（如 WMA），自动回退 AAC 重编码
 		if fs.AudioMode == "copy" && fi.HasAudio && !mp4CompatibleAudio(fi.ACodec) {
 			fs.AudioMode = "aac"
-			a.log("warn", fi.Name, fmt.Sprintf("音频编码 %s 不兼容 MP4 容器，已自动回退 AAC 重编码", fi.ACodec))
+			a.log("warn", fi.Name, a.Lf("warn.acopy", fi.ACodec))
 		}
 		// 分辨率低于 GPU 编码器最小尺寸限制时（如 128x96），自动回退 CPU 编码
 		if fs.Encoder != "cpu" && (fi.Width < 160 || fi.Height < 120) {
-			a.log("warn", fi.Name, fmt.Sprintf("分辨率 %dx%d 低于 GPU 编码器最小限制，已自动回退 CPU 编码", fi.Width, fi.Height))
+			a.log("warn", fi.Name, a.Lf("warn.lowres", fi.Width, fi.Height))
 			fs.Encoder = "cpu"
 		}
 		// 同编码格式曾导致 GPU 编码器崩溃，直接走 CPU，避免反复白跑
 		if fs.Encoder != "cpu" && a.codecCrashed(fi.VCodec) {
-			a.log("warn", fi.Name, fmt.Sprintf("源编码 %s 已知会导致 GPU 编码器崩溃，直接使用 CPU 编码", fi.VCodec))
+			a.log("warn", fi.Name, a.Lf("warn.crashcodec", fi.VCodec))
 			fs.Encoder = "cpu"
 		}
 		// 源码率元数据异常时提示（VCD 镜像等容器常给出 Gbps 级错误码率）
 		if fi.BitRate <= 0 || fi.BitRate > 50_000_000 {
-			a.log("warn", fi.Name, fmt.Sprintf("源码率元数据异常（%d bps），已按分辨率估算目标码率", fi.BitRate))
+			a.log("warn", fi.Name, a.Lf("warn.badbitrate", fi.BitRate))
 		}
 		started := time.Now().Format("2006-01-02 15:04:05")
 		wruntime.EventsEmit(a.ctx, "fileStart", map[string]interface{}{"path": fi.Path})
-		a.log("info", fi.Name, "开始转换 → "+outPath)
+		a.log("info", fi.Name, a.L("log.conv.start")+outPath)
 		a.log("info", fi.Name, "ffmpeg "+humanArgs(fi, outPath, fs))
 
 		// 逐级降级重试：GPU 崩溃→改用 CPU，音频异常→强制声道映射→丢弃音频
@@ -175,19 +176,19 @@ func (a *App) runQueue(files []FileInfo, s Settings) {
 				break
 			}
 			if fs.Encoder != "cpu" && isCrashErr(errMsg) {
-				a.log("warn", fi.Name, "GPU 编码器异常崩溃，已改用 CPU 编码重试")
+				a.log("warn", fi.Name, a.L("warn.gpucrash"))
 				fs.Encoder = "cpu"
 				a.markCodecCrash(fi.VCodec)
 				continue
 			}
 			if fi.HasAudio && isAudioDecodeErr(errMsg) {
 				if fs.AudioMode == "aac" {
-					a.log("warn", fi.Name, "音频流异常（声道布局损坏），改用强制声道映射重试")
+					a.log("warn", fi.Name, a.L("warn.audiopan"))
 					fs.AudioMode = "pan"
 					continue
 				}
 				if fs.AudioMode == "pan" {
-					a.log("warn", fi.Name, "音频仍无法处理，改为丢弃音频重试")
+					a.log("warn", fi.Name, a.L("warn.audiodrop"))
 					fs.AudioMode = "none"
 					continue
 				}
@@ -203,24 +204,24 @@ func (a *App) runQueue(files []FileInfo, s Settings) {
 			outBytes += newSize
 			ratio := ""
 			if fi.Size > 0 {
-				ratio = fmt.Sprintf("压缩至 %.1f%%", float64(newSize)/float64(fi.Size)*100)
+				ratio = a.Lf("log.ratio", float64(newSize)/float64(fi.Size)*100)
 			}
-			a.log("info", fi.Name, fmt.Sprintf("完成：%s → %s（%s）", fmtSize(fi.Size), fmtSize(newSize), ratio))
+			a.log("info", fi.Name, a.Lf("log.done", fmtSize(fi.Size), fmtSize(newSize), ratio))
 			// 勾选了"转换成功后删除原文件"：移入系统回收站，可随时还原
 			if s.DeleteAfter {
 				if err := deleteToTrash(fi.Path); err == nil {
-					a.log("info", fi.Name, "原文件已移入回收站")
+					a.log("info", fi.Name, a.L("log.trashed"))
 					wruntime.EventsEmit(a.ctx, "fileDeleted", map[string]interface{}{"path": fi.Path})
 				} else {
-					a.log("warn", fi.Name, "移入回收站失败："+err.Error())
+					a.log("warn", fi.Name, a.Lf("warn.trashfail", err.Error()))
 				}
 			}
 		case "failed":
 			failed++
-			a.log("error", fi.Name, "失败："+errMsg)
+			a.log("error", fi.Name, a.L("log.fail")+errMsg)
 		default:
 			cancelled++
-			a.log("warn", fi.Name, "已取消")
+			a.log("warn", fi.Name, a.L("log.cancel"))
 		}
 		a.db.UpdateFileResult(fi.Path, status, outPath, newSize, errMsg, started, finished)
 		wruntime.EventsEmit(a.ctx, "fileDone", map[string]interface{}{
@@ -236,7 +237,7 @@ func (a *App) runQueue(files []FileInfo, s Settings) {
 		"total": len(files), "done": done, "failed": failed, "cancelled": cancelled,
 		"inBytes": inBytes, "outBytes": outBytes,
 	})
-	a.log("info", "", fmt.Sprintf("队列结束：成功 %d / 失败 %d / 取消 %d | 总计 %s → %s",
+	a.log("info", "", a.Lf("log.queue.end",
 		done, failed, cancelled, fmtSize(inBytes), fmtSize(outBytes)))
 }
 
@@ -332,7 +333,7 @@ func (a *App) convertOne(fi FileInfo, outPath string, s Settings) (string, int64
 				}
 				if jpgCount == 0 {
 					_ = os.RemoveAll(outPath)
-					return "failed", 0, "未生成任何 JPG 图片"
+					return "failed", 0, a.L("err.nojpg")
 				}
 			}
 		} else {
@@ -341,7 +342,7 @@ func (a *App) convertOne(fi FileInfo, outPath string, s Settings) (string, int64
 			}
 			if sz < 16*1024 {
 				if sz > 0 { _ = os.Remove(outPath) }
-				return "failed", 0, fmt.Sprintf("源数据损坏，仅输出 %d 字节无效内容", sz)
+				return "failed", 0, a.Lf("err.corrupt", sz)
 			}
 		}
 		if fi.Duration > 0 {
@@ -352,9 +353,9 @@ func (a *App) convertOne(fi FileInfo, outPath string, s Settings) (string, int64
 	msg := strings.TrimSpace(errBuf.String())
 	// 退出码放在末尾，确保按尾部截断后仍能保留，用于识别进程崩溃
 	if msg == "" {
-		msg = fmt.Sprintf("ffmpeg 退出码 %d", code)
+		msg = a.Lf("log.exitcode", code)
 	} else {
-		msg = fmt.Sprintf("%s | ffmpeg 退出码 %d", msg, code)
+		msg = fmt.Sprintf("%s | %s", msg, a.Lf("log.exitcode", code))
 	}
 	if len(msg) > 500 {
 		msg = "…" + msg[len(msg)-500:]

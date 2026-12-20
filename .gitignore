@@ -1,9 +1,10 @@
-# 构建产物（*.syso 为版本资源源文件，保留入库）
+# 构建产物（*.syso 为版本资源源文件，保留入库；Module 下仅保留界面语言包 Lang）
 *.exe
 *.db
 *.log
 Tmp/
-Module/
+Module/*
+!Module/Lang
 
 # IDE / 工具目录
 .trae/

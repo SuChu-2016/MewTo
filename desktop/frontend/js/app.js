@@ -3,15 +3,14 @@
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 
-const state = { settings: null, gpu: [], files: [], running: false, logs: [], logLoaded: false };
+const state = { settings: null, gpu: [], files: [], running: false, logs: [], logLoaded: false, i18n: {} };
 
-const ENCODERS = {
-  auto:  '自动（优先 GPU）',
-  nvenc: 'NVIDIA GPU（NVENC）',
-  qsv:   'Intel 核显（QSV）',
-  amf:   'AMD GPU（AMF）',
-  cpu:   'CPU 软件编码',
-};
+// t(key, params)：取当前语言文案；params 形如 {done: 3}，替换文案里的 {done} 占位
+function t(key, params) {
+  let s = state.i18n[key] || key;
+  if (params) for (const [k, v] of Object.entries(params)) s = s.split('{' + k + '}').join(v);
+  return s;
+}
 
 function call(name, ...args) { return window.go.main.App[name](...args); }
 
@@ -44,7 +43,7 @@ function defaults() {
   return { encoder: 'auto', videoCodec: 'h264', mode: 'smaller', targetPct: 75, quality: 23,
            preset: 'balanced', audioMode: 'aac', audioBitrate: 128, outputDir: '', recursive: false,
            audioOnly: false, imageOnly: false, frameInterval: 1.0, imageMaxWidth: 0, imageQuality: 8,
-           deleteAfter: true, lastSourceDir: '' };
+           deleteAfter: true, lastSourceDir: '', lang: 'en' };
 }
 
 function toggleMode() {
@@ -56,7 +55,6 @@ function toggleMode() {
 function toggleOutputModeUI() {
   const mode = document.querySelector('input[name="outMode"]:checked')?.value || 'video';
   const isImage = mode === 'image';
-  const isAudio = mode === 'audio';
   // JPG 参数区显示/隐藏
   $('imageParams').classList.toggle('hidden', !isImage);
   // 视频模式参数：video + audio 都可用；audio/image 模式下禁用视频参数
@@ -71,6 +69,32 @@ function isVideoMode() {
   return (document.querySelector('input[name="outMode"]:checked')?.value || 'video') === 'video';
 }
 
+/* ---------- i18n 应用 ---------- */
+// 静态文案替换：data-i18n（文本）/ data-i18n-ph（placeholder）/ data-i18n-title（title）
+function applyI18n() {
+  document.querySelectorAll('[data-i18n]').forEach(el => { el.textContent = t(el.dataset.i18n); });
+  document.querySelectorAll('[data-i18n-ph]').forEach(el => { el.placeholder = t(el.dataset.i18nPh); });
+  document.querySelectorAll('[data-i18n-title]').forEach(el => { el.title = t(el.dataset.i18nTitle); });
+  document.documentElement.lang = (state.settings && state.settings.lang) || 'en';
+  applyFrameIntervalUnits();
+  $('summary').textContent = state.files.length ? summaryText() : t('sum.noscan');
+}
+
+// 抽帧间隔选项：纯数字 + 语言化的单位后缀
+function applyFrameIntervalUnits() {
+  const unit = t('unit.secperframe');
+  [...$('frameInterval').options].forEach(o => { o.textContent = o.value + ' ' + unit; });
+}
+
+// 编码器下拉标签随语言刷新（保持可用/禁用状态）
+function encoderLabel(key) {
+  const base = t('enc.' + key);
+  if (key !== 'cpu' && key !== 'auto' && !state.gpu.includes(key)) {
+    return { label: base + t('enc.unavail'), disabled: true };
+  }
+  return { label: base, disabled: false };
+}
+
 /* ---------- 初始化 ---------- */
 window.addEventListener('DOMContentLoaded', init);
 
@@ -80,21 +104,42 @@ async function init() {
   try {
     await waitGo();
     const info = await call('GetInitInfo');
-    $('badgeFfmpeg').textContent = info.ffmpegPath ? 'FFmpeg ✓' : 'FFmpeg 未找到';
+    state.settings = Object.assign(defaults(), info.settings || {});
+    await loadLang(state.settings.lang || 'en');
+    $('badgeFfmpeg').textContent = info.ffmpegPath ? 'FFmpeg ✓' : t('badge.ffmpeg.missing');
     $('badgeFfmpeg').classList.toggle('bad', !info.ffmpegPath);
     $('badgeDb').textContent = info.dbOk ? 'SQLite ✓' : 'SQLite ✗';
     $('badgeDb').classList.toggle('bad', !info.dbOk);
-    state.settings = Object.assign(defaults(), info.settings || {});
     fillForm();
     const gpu = await call('DetectGPU');
     state.gpu = gpu || [];
     fillEncoders();
     $('badgeGpu').textContent = state.gpu.length
       ? 'GPU: ' + state.gpu.join(' / ').toUpperCase()
-      : '无 GPU · 使用 CPU';
+      : t('badge.gpu.none');
   } catch (e) {
-    toast('初始化失败：' + e, 'error');
+    toast(t('t.initfail') + e, 'error');
   }
+}
+
+async function loadLang(code) {
+  try {
+    state.i18n = await call('GetLangData', code) || {};
+  } catch (e) {
+    state.i18n = {};
+  }
+  applyI18n();
+}
+
+async function switchLang(code) {
+  try {
+    const dict = await call('SetLang', code);
+    if (dict && Object.keys(dict).length) state.i18n = dict;
+    state.settings.lang = code;
+    fillEncoders();
+    applyQualityRange();
+    applyI18n();
+  } catch (e) {}
 }
 
 function waitGo() {
@@ -110,17 +155,15 @@ function waitGo() {
 /* ---------- 表单 ---------- */
 function fillEncoders() {
   const sel = $('encoder');
+  const cur = sel.value || (state.settings && state.settings.encoder) || 'auto';
   sel.innerHTML = '';
-  for (const [key, label] of Object.entries(ENCODERS)) {
+  for (const key of ['auto', 'nvenc', 'qsv', 'amf', 'cpu']) {
+    const info = encoderLabel(key);
     const o = document.createElement('option');
-    o.value = key; o.textContent = label;
-    if (key !== 'cpu' && key !== 'auto' && !state.gpu.includes(key)) {
-      o.textContent += '（不可用）';
-      o.disabled = true;
-    }
+    o.value = key; o.textContent = info.label; o.disabled = info.disabled;
     sel.appendChild(o);
   }
-  sel.value = state.settings.encoder && ENCODERS[state.settings.encoder] ? state.settings.encoder : 'auto';
+  sel.value = cur && ['auto', 'nvenc', 'qsv', 'amf', 'cpu'].includes(cur) ? cur : 'auto';
 }
 
 function fillForm() {
@@ -158,9 +201,7 @@ function applyQualityRange() {
   const q = $('quality');
   q.min = hevc ? 20 : 16;
   q.max = hevc ? 34 : 30;
-  $('qualityHint').textContent = hevc
-    ? '建议 28：HEVC 同等画质下更小'
-    : '建议 23：画质几乎无损，Xvid 源可缩 30~60%';
+  $('qualityHint').textContent = hevc ? t('hint.q265') : t('hint.q264');
 }
 
 function toggleAudioBitrate() {
@@ -199,6 +240,22 @@ function bindUI() {
   $('btnStart').onclick = start;
   $('btnStop').onclick = async () => { try { await call('Stop'); } catch (e) {} };
 
+  // 语言下拉框
+  (async () => {
+    try {
+      const langs = await call('GetLangs') || [];
+      const sel = $('langSel');
+      sel.innerHTML = '';
+      for (const l of langs) {
+        const o = document.createElement('option');
+        o.value = l.code; o.textContent = l.name;
+        sel.appendChild(o);
+      }
+      sel.value = (state.settings && state.settings.lang) || 'en';
+      sel.onchange = () => switchLang(sel.value);
+    } catch (e) {}
+  })();
+
   $('codec').onchange = () => { applyQualityRange(); $('quality').value = $('codec').value === 'hevc' ? 28 : 23; $('qualityVal').textContent = $('quality').value; };
   $('quality').oninput = () => { $('qualityVal').textContent = $('quality').value; };
   $('mode').onchange = () => { toggleMode(); };
@@ -212,37 +269,37 @@ function bindUI() {
 
   document.querySelectorAll('.tab').forEach(t => t.onclick = () => switchTab(t.dataset.tab));
 
-  bindClearBtn('btnClearHistory', '清空历史', async () => {
+  bindClearBtn('btnClearHistory', 'btn.chist', async () => {
     await call('ClearHistory');
     loadHistory();
-    toast('转换记录已清空');
+    toast(t('t.cleared'));
   });
-  bindClearBtn('btnClearLogs', '清空日志', async () => {
+  bindClearBtn('btnClearLogs', 'btn.clogs', async () => {
     await call('ClearLogs');
   });
 }
 
-// 危险按钮二次确认：第一次点变成"确认清空？"，3 秒内再点才执行
-function bindClearBtn(id, label, action) {
+// 危险按钮二次确认：第一次点变成"确认清空？"，3 秒内再点才执行（label 传 i18n key）
+function bindClearBtn(id, key, action) {
   const btn = $(id);
   let armed = false, timer = null;
   btn.onclick = async () => {
     if (!armed) {
       armed = true;
-      btn.textContent = '确认清空？';
+      btn.textContent = t('btn.confirm');
       btn.classList.add('confirm');
       timer = setTimeout(() => {
         armed = false;
-        btn.textContent = label;
+        btn.textContent = t(key);
         btn.classList.remove('confirm');
       }, 3000);
       return;
     }
     clearTimeout(timer);
     armed = false;
-    btn.textContent = label;
+    btn.textContent = t(key);
     btn.classList.remove('confirm');
-    try { await action(); } catch (e) { toast('清空失败：' + e, 'error'); }
+    try { await action(); } catch (e) { toast(t('t.clearfail') + e, 'error'); }
   };
 }
 
@@ -252,7 +309,7 @@ function registerEvents() {
   rt.EventsOn('fileStart', (d) => {
     const tr = rowByPath(d.path);
     if (tr) {
-      tr.querySelector('.state').textContent = '转换中';
+      tr.querySelector('.state').textContent = t('st.run');
       tr.querySelector('.pbar').classList.remove('hidden');
       tr.querySelector('.pfill').style.width = '0%';
     }
@@ -262,7 +319,7 @@ function registerEvents() {
     if (!tr) return;
     const st = tr.querySelector('.state');
     if (d.pct != null) st.textContent = d.pct.toFixed(1) + '%' + (d.speed ? ' · ' + d.speed : '');
-    else st.textContent = '已转 ' + fmtDur(d.time);
+    else st.textContent = t('t.converted', { time: fmtDur(d.time) });
     tr.querySelector('.pbar').classList.remove('hidden');
     tr.querySelector('.pfill').style.width = (d.pct || 0) + '%';
   });
@@ -270,7 +327,7 @@ function registerEvents() {
   rt.EventsOn('fileDeleted', (d) => {
     const tr = rowByPath(d.path);
     if (tr) {
-      tr.querySelector('.state').textContent = '完成 · 原文件已删';
+      tr.querySelector('.state').textContent = t('st.del');
       state.files = state.files.filter(f => f.path !== d.path);
     }
   });
@@ -279,8 +336,9 @@ function registerEvents() {
     setRunning(false);
     showSummary(d);
     const pct = d.inBytes > 0 ? Math.round((1 - d.outBytes / d.inBytes) * 100) : 0;
-    toast(`转换完成：成功 ${d.done} / 失败 ${d.failed} / 取消 ${d.cancelled}` +
-      (d.outBytes > 0 ? `，总体缩小 ${pct}%` : ''), d.failed ? 'warn' : '');
+    let msg = t('t.allok', { done: d.done, failed: d.failed, cancelled: d.cancelled });
+    if (d.outBytes > 0) msg += (pct >= 0 ? t('t.shrink', { pct }) : t('t.grow', { pct }));
+    toast(msg, d.failed ? 'warn' : '');
     if (document.querySelector('#page-history') && !document.querySelector('#page-history').classList.contains('hidden')) loadHistory();
   });
   rt.EventsOn('log', (d) => {
@@ -297,19 +355,19 @@ function registerEvents() {
 /* ---------- 扫描 ---------- */
 async function scan() {
   const dir = $('srcDir').value;
-  if (!dir) { toast('请先选择源目录', 'warn'); return; }
+  if (!dir) { toast(t('t.scanfirst'), 'warn'); return; }
   $('btnScan').disabled = true;
-  $('btnScan').textContent = '扫描中…';
+  $('btnScan').textContent = t('btn.scaning');
   try {
     const files = await call('ScanDir', dir, $('recursive').checked);
     state.files = files;
     renderFiles();
-    toast(`扫描完成：${files.length} 个视频文件`);
+    toast(t('t.scanok', { n: files.length }));
   } catch (e) {
-    toast('扫描失败：' + e, 'error');
+    toast(t('t.scanfail') + e, 'error');
   }
   $('btnScan').disabled = false;
-  $('btnScan').textContent = '扫描视频文件';
+  $('btnScan').textContent = t('btn.scan');
 }
 
 function renderFiles() {
@@ -338,7 +396,7 @@ function renderFiles() {
       `<td>${f.fps ? f.fps.toFixed(2) : '-'}</td>` +
       `<td>${fmtDur(f.duration)}</td>` +
       `<td class="sz">${fmtSize(f.size)}</td>` +
-      `<td><span class="state">待转换</span><div class="pbar hidden"><div class="pfill"></div></div></td>` +
+      `<td><span class="state">${t('st.pend')}</span><div class="pbar hidden"><div class="pfill"></div></div></td>` +
       `<td class="nsz">-</td>` +
       `<td class="ratio">-</td>`;
     tb.appendChild(tr);
@@ -347,9 +405,7 @@ function renderFiles() {
   updateSummary();
 }
 
-function updateSummary() {
-  const el = $('summary');
-  if (!state.files.length) { el.textContent = '未扫描'; return; }
+function summaryText() {
   const okFiles = state.files.filter(f => !f.err);
   const badFiles = state.files.filter(f => f.err);
   const total = okFiles.reduce((a, f) => a + f.size, 0);
@@ -358,9 +414,15 @@ function updateSummary() {
       const c = tr.querySelector('.chk');
       return c && !c.disabled && c.checked;
     }).length;
-  let text = `${okFiles.length} 个可转换 · 已选 ${sel} · 共 ${fmtSize(total)}`;
-  if (badFiles.length) text += ` · ${badFiles.length} 个无法读取`;
-  el.textContent = text;
+  let text = t('t.sum.tpl', { n: okFiles.length, sel, sz: fmtSize(total) });
+  if (badFiles.length) text += t('t.sum.bad', { n: badFiles.length });
+  return text;
+}
+
+function updateSummary() {
+  const el = $('summary');
+  if (!state.files.length) { el.textContent = t('sum.noscan'); return; }
+  el.textContent = summaryText();
 }
 
 /* ---------- 转换 ---------- */
@@ -372,8 +434,8 @@ async function start() {
     })
     .map(tr => tr.dataset.path);
   const files = state.files.filter(f => paths.includes(f.path) && !f.err);
-  if (!files.length) { toast('请至少勾选一个文件', 'warn'); return; }
-  if (state.running) { toast('已有任务在转换中', 'warn'); return; }
+  if (!files.length) { toast(t('t.pickone'), 'warn'); return; }
+  if (state.running) { toast(t('t.busy'), 'warn'); return; }
   for (const f of files) resetRow(f.path);
   const s = collectSettings();
   try {
@@ -387,7 +449,7 @@ function resetRow(path) {
   const tr = rowByPath(path);
   if (!tr) return;
   tr.classList.remove('row-done', 'row-fail', 'row-cancel');
-  tr.querySelector('.state').textContent = '排队中';
+  tr.querySelector('.state').textContent = t('st.queue');
   tr.querySelector('.state').title = '';
   tr.querySelector('.pbar').classList.add('hidden');
   tr.querySelector('.pfill').style.width = '0%';
@@ -404,7 +466,7 @@ function onFileDone(d) {
     tr.classList.remove('row-done', 'row-fail', 'row-cancel');
     if (d.status === 'done') {
       tr.classList.add('row-done');
-      st.textContent = '完成';
+      st.textContent = t('st.done');
       tr.querySelector('.nsz').textContent = fmtSize(d.newSize);
       const rEl = tr.querySelector('.ratio');
       if (d.oldSize > 0) {
@@ -414,13 +476,13 @@ function onFileDone(d) {
       }
     } else if (d.status === 'failed') {
       tr.classList.add('row-fail');
-      st.textContent = '失败';
+      st.textContent = t('st.fail');
       st.title = d.err || '';
       const name = d.path.split(/[\\/]/).pop();
-      toast(`转换失败：${name}`, 'error');
+      toast(t('t.convfail', { name }), 'error');
     } else {
       tr.classList.add('row-cancel');
-      st.textContent = '已取消';
+      st.textContent = t('st.cancel');
     }
   }
   updateSummary();
@@ -437,9 +499,10 @@ function showSummary(d) {
   let text;
   if (d.inBytes > 0) {
     const pct = Math.round((1 - d.outBytes / d.inBytes) * 100);
-    text = `完成 ${d.done}/${d.total} · 失败 ${d.failed} · 总体${pct >= 0 ? '缩小' : '增大'} ${Math.abs(pct)}%`;
+    const dirWord = pct >= 0 ? t('sum.shrink') : t('sum.grow');
+    text = t('sum.tpl2', { done: d.done, total: d.total, failed: d.failed, dir: dirWord, pct: Math.abs(pct) });
   } else {
-    text = `完成 ${d.done}/${d.total} · 失败 ${d.failed} · 取消 ${d.cancelled}`;
+    text = t('sum.tpl3', { done: d.done, total: d.total, failed: d.failed, cancelled: d.cancelled });
   }
   $('summary').textContent = text;
 }
@@ -466,7 +529,7 @@ async function loadHistory() {
         ratio = (rt < 1 ? '↓ ' : '↑ ') + Math.round(rt * 100) + '%';
         cls = rt < 1 ? 'good' : 'bad';
       }
-      const stMap = { done: '完成', failed: '失败', cancelled: '已取消' };
+      const stMap = { done: t('st.done'), failed: t('st.fail'), cancelled: t('st.cancel') };
       tr.innerHTML =
         `<td class="fname" title="${esc(r.outPath || r.path)}">${esc(r.name)}</td>` +
         `<td class="sz">${fmtSize(r.size)}</td>` +
@@ -479,7 +542,7 @@ async function loadHistory() {
     });
     $('historyEmpty').classList.toggle('hidden', (rows || []).length > 0);
   } catch (e) {
-    toast('读取历史失败：' + e, 'error');
+    toast(t('t.histfail') + e, 'error');
   }
 }
 

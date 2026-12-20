@@ -29,6 +29,7 @@ go mod download
 | `main.go` | 程序入口与窗口/标题配置 |
 | `app.go` | 应用主体、目录扫描、SQLite 设置存取 |
 | `convert.go` | 转码队列、FFmpeg 参数构建、进度与结果事件 |
+| `i18n.go` | 多国语言：语言名单、语言包加载与热切换（语言包位于 `Module/Lang/*.json`，英语 en 为默认兜底） |
 | `trash.go` | 回收站删除（SHFileOperationW） |
 | `webview2_setup.go` | WebView2 运行时检测与静默安装 |
 | `db.go` / `dbtool/` | SQLite 初始化与维护工具 |
@@ -38,11 +39,13 @@ go mod download
 
 ## 运行说明
 
-编译产物 `MewTo.exe` 需与发布包中的 `Module/`（FFmpeg 引擎与 WebView2 安装器）配套使用：程序在运行目录下按 `Module\FFmpeg\ffmpeg.exe` 查找引擎。自行编译后请复制发布包的 `Module` 目录到 exe 同级目录。
+编译产物 `MewTo.exe` 需与发布包中的 `Module/`（FFmpeg 引擎、WebView2 安装器与界面语言包）配套使用：程序在运行目录下按 `Module\FFmpeg\ffmpeg.exe` 查找引擎，按 `Module\Lang\*.json` 加载界面语言包。自行编译后请复制发布包的 `Module` 目录到 exe 同级目录。
 
 ## 验证记录
 
 2026-12-19：本源码独立编译通过，产物与发布版 MewTo.exe 逐字节等大（15,575,040 字节）。
+
+2026-12-20：v0.7.7-beta.1（新增多国语言界面）编译通过，产物 15,589,376 字节。
 
 ## 再分发
 

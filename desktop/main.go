@@ -20,7 +20,7 @@ func main() {
 	app := NewApp()
 
 	err := wails.Run(&options.App{
-		Title:            "MewTo喵呜转视频转换工具 v0.7.6-beta.2 有问题请联系喵呜 mewtos@126.com",
+		Title:            "MewTo喵呜转视频转换工具 v0.7.7-beta.1 有问题请联系喵呜 mewtos@126.com",
 		Width:            1360,
 		Height:           900,
 		MinWidth:         1200,

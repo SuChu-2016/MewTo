@@ -22,6 +22,15 @@ License: GPL-3.0
 - **转换成功后可自动删除原视频**——移入系统回收站，随时可还原
 - 递归扫描子目录（自动跳过输出目录防重复转换）；目录选择即存 SQLite，下次启动自动恢复
 - 界面状态、转换进度、失败原因一目了然
+- **多国语言界面**：内置 11 种语言，右上角下拉即时切换，无需重启
+
+### 多国语言界面
+
+界面语言内置 11 种：English（默认）、简体中文、繁體中文、日本語、한국어、Español、Português (Brasil)、Français、Deutsch、Русский、Italiano。
+
+- 主界面右上角下拉框选择，**即时生效、无需重启**；选择自动记忆，下次启动保持
+- 语言包为发布包 `Module/Lang/` 下的 JSON 文本文件，离线可用，可直接修改译法
+- 新增语言：按语言代码放置 `Module/Lang/<code>.json`（可复制 `en.json` 作模板翻译），并在源码 `i18n.go` 的语言名单中登记后重新编译
 
 ### 下载与使用
 
@@ -42,6 +51,7 @@ MewTo/
 ├── Module/
 │   ├── FFmpeg/               ffmpeg.exe + ffprobe.exe（转码引擎）
 │   ├── Plugins/WebView2/     WebView2 离线安装器（系统缺失时自动安装）
+│   ├── Lang/                 界面语言包（11 种语言 JSON，可自行修改或扩展）
 │   └── mewto.db              配置库（目录记忆）
 ├── Tmp/                      默认输出目录
 ├── MewTo喵呜转视频转换工具操作使用手册.docx
@@ -78,6 +88,15 @@ License: GPL-3.0
 - **Optional auto-delete of source videos after success** — moved to the Recycle Bin, always recoverable
 - Recursive subdirectory scanning (output directories auto-skipped); directory selections are stored in SQLite and restored on next launch
 - Clear status view: progress, per-file results, and failure reasons at a glance
+- **Multi-language UI**: 11 built-in languages, switchable instantly from the dropdown — no restart needed
+
+### Multi-language UI
+
+The interface ships with 11 languages: English (default), 简体中文, 繁體中文, 日本語, 한국어, Español, Português (Brasil), Français, Deutsch, Русский, Italiano.
+
+- Pick from the dropdown at the top-right of the main window — **takes effect instantly, no restart**; the choice is remembered across launches
+- Language packs are plain JSON text files under `Module/Lang/` in the package, fully offline; wording can be edited directly
+- To add a language: drop a `Module/Lang/<code>.json` file (copy `en.json` as a template) and register the code in the language list in `i18n.go`, then rebuild
 
 ### Download & Usage
 
@@ -98,6 +117,7 @@ MewTo/
 ├── Module/
 │   ├── FFmpeg/               ffmpeg.exe + ffprobe.exe (transcoding engine)
 │   ├── Plugins/WebView2/     WebView2 offline installer (auto-installed if missing)
+│   ├── Lang/                 UI language packs (11 languages, editable/extensible)
 │   └── mewto.db              Config DB (directory memory)
 ├── Tmp/                      Default output directory
 ├── MewTo喵呜转视频转换工具操作使用手册.docx   User manual (Chinese)
